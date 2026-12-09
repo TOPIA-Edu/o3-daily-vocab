@@ -42,6 +42,13 @@ main{flex:1;padding:16px}
 .days{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .days button{aspect-ratio:1;border-radius:10px;background:#F6F6F6;font-weight:700;font-size:15px;color:var(--body)}
 .days button.on{background:var(--red);color:#fff}
+.stat2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.stat2 div{border-radius:12px;padding:8px 12px}.stat2 .k{font-size:12px}.stat2 .n{font-size:22px;font-weight:800}
+.st-ok{background:var(--okbg);color:var(--ok)}.st-rv{background:var(--badbg);color:var(--bad)}
+.btn .sub{display:block;font-size:12px;font-weight:500;opacity:.85;margin-top:2px}
+.btn.rv{background:var(--badbg);color:var(--bad)}
+.linkbtn{display:block;margin:10px auto 0;font-size:13px;color:var(--mute);text-decoration:underline}
+.cnt{display:flex;justify-content:center;gap:8px;margin-bottom:14px}.cnt span{font-size:12px;font-weight:600;padding:4px 11px;border-radius:99px}
 .wrongbox{display:flex;justify-content:space-between;align-items:center;background:var(--badbg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;color:var(--bad);font-weight:600;width:100%}
 .prog{height:5px;background:#F2F2F2;border-radius:99px;margin-bottom:18px;overflow:hidden}.prog i{display:block;height:100%;background:var(--red);transition:width .18s}
 .card{text-align:center;padding:8px 0 4px}
@@ -97,8 +104,11 @@ const ICON_BACK='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" str
 /* ---------- 저장 ---------- */
 const store={get(k,d){try{const v=localStorage.getItem('o3_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('o3_'+k,JSON.stringify(v))}catch(e){}}};
 let cls=store.get('class',null);
-const known=new Set(store.get('known',[])), wrong=new Set(store.get('wrong',[]));
-const saveSets=()=>{store.set('known',[...known]);store.set('wrong',[...wrong])};
+const known=new Set(store.get('known',[])), wrong=new Set(store.get('wrong',[])), review=new Set(store.get('review',[]));
+const saveSets=()=>{store.set('known',[...known]);store.set('wrong',[...wrong]);store.set('review',[...review])};
+const posKey=k=>'pos_'+k;
+const getPos=k=>k?store.get(posKey(k),0):0;
+const setPos=(k,n)=>{if(k)store.set(posKey(k),n)};
 /* ---------- 단어 ---------- */
 const ALL=[];V.days.forEach((d,di)=>d.forEach(([w,m],i)=>ALL.push({id:di*30+i+1,day:di+1,w,m})));
 const dayWords=d=>ALL.filter(x=>x.day===d);
@@ -166,30 +176,45 @@ function home(){
     document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cls=b.dataset.c;store.set('class',cls);home()});
     return;
   }
-  const T=findTest(),[d,a,b]=T.e,items=rangeWords(a,b),k=items.filter(x=>known.has(x.id)).length;
+  const T=findTest(),[d,a,b]=T.e;
   const L=V.schedule[cls],idx=L.indexOf(T.e),next=L.slice(idx+1,idx+4);
   const wn=wrong.size;
   $('#main').innerHTML=`
    <div class="chips"><button class="chip mwf ${cls==='mwf'?'on':''}" data-c="mwf">월·수·금반</button><button class="chip tth ${cls==='tth'?'on':''}" data-c="tth">화·목반</button></div>
-   <div class="today"><div class="lbl">${T.today?'오늘의 Daily Test':T.ended?'마지막 Daily Test':'다음 Daily Test'} · ${fmt(d)}</div>
-    <div class="rng">${rangeLabel(a,b)}</div>
-    <div class="desc">${items.length}단어${a!==b?` · Day ${pad(a)} + Day ${pad(b)}`:''}</div>
-    <div class="bar"><i style="width:${Math.round(k/items.length*100)}%"></i></div>
-    <div class="small">${k} / ${items.length} 외움</div></div>
-   <div class="grid2"><button class="btn pri" id="goCard">카드 학습</button><button class="btn out" id="goQuiz">받아쓰기 시험</button></div>
-   <button class="btn gray wide" id="goList">단어 목록 보기</button>
-   ${wn?`<button class="wrongbox" id="goWrong"><span>틀린 단어 복습</span><span>${wn}개 &rsaquo;</span></button>`:''}
+   <div id="panel"></div>
+   ${wn?`<button class="wrongbox" id="goWrong"><span>받아쓰기 틀린 단어 복습</span><span>${wn}개 &rsaquo;</span></button>`:''}
    <div class="sec"><span>다음 일정</span><button id="goSch">전체 일정</button></div>
    ${next.map(e=>schedRow(e)).join('')||'<div class="small">남은 일정이 없습니다.</div>'}
    <div class="sec"><span>Day 직접 선택</span></div>
    <div class="days">${Array.from({length:30},(_,i)=>`<button data-d="${i+1}">${i+1}</button>`).join('')}</div>`;
   document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{cls=b.dataset.c;store.set('class',cls);home()});
-  const ctx={title:rangeLabel(a,b),items,back:home};
-  $('#goCard').onclick=()=>cards(ctx);$('#goQuiz').onclick=()=>quiz(ctx);$('#goList').onclick=()=>list(ctx);
+  rangePanel(a,b,`${T.today?'오늘의 Daily Test':T.ended?'마지막 Daily Test':'다음 Daily Test'} · ${fmt(d)}`,home);
   if(wn)$('#goWrong').onclick=()=>wrongView();
   $('#goSch').onclick=schedule;
   document.querySelectorAll('[data-d]').forEach(bt=>bt.onclick=()=>dayMenu(+bt.dataset.d));
   document.querySelectorAll('[data-a]').forEach(bindSchedRow);
+}
+/* 범위 카드: 학습 진행 위치 · 외움 · 다시보기 · 버튼 */
+function rangePanel(a,b,label,back){
+  const items=rangeWords(a,b),key='r'+a+'-'+b,n=items.length;
+  const pos=Math.min(getPos(key),n);
+  const k=items.filter(x=>known.has(x.id)).length, rv=items.filter(x=>review.has(x.id));
+  const ctx={title:rangeLabel(a,b),items,back,key};
+  const sub=pos>0&&pos<n?`<span class="sub">${pos+1}번째부터 이어서</span>`:pos>=n?'<span class="sub">끝까지 봤어요 · 처음부터</span>':'';
+  $('#panel').innerHTML=`<div class="today"><div class="lbl">${label}</div>
+    <div class="rng">${rangeLabel(a,b)}</div>
+    <div class="desc">${n}단어${a!==b?` · Day ${pad(a)} + Day ${pad(b)}`:''}</div>
+    <div style="display:flex;justify-content:space-between;margin:14px 0 6px" class="small"><span>학습 진행</span><b style="color:var(--ink)">${pos} / ${n}</b></div>
+    <div class="bar" style="margin:0"><i style="width:${Math.round(pos/n*100)}%"></i></div>
+    <div class="stat2"><div class="st-ok"><div class="k">외움</div><div class="n">${k}</div></div><div class="st-rv"><div class="k">다시보기</div><div class="n">${rv.length}</div></div></div></div>
+   <div class="grid2"><button class="btn pri" id="goCard">카드 학습${sub}</button><button class="btn out" id="goQuiz">받아쓰기 시험</button></div>
+   ${rv.length?`<button class="btn rv wide" id="goRv">다시보기 단어만 학습 (${rv.length})</button>`:''}
+   <button class="btn gray wide" id="goList">단어 목록 보기</button>
+   ${pos>0?'<button class="linkbtn" id="goRestart">처음부터 다시 보기</button>':''}`;
+  $('#goCard').onclick=()=>cards(ctx,pos>=n?0:pos);
+  $('#goQuiz').onclick=()=>quiz(ctx);$('#goList').onclick=()=>list(ctx);
+  if(rv.length)$('#goRv').onclick=()=>cards({title:rangeLabel(a,b)+' 다시보기',items:rv,back,key:null,countItems:items});
+  if(pos>0)$('#goRestart').onclick=()=>{setPos(key,0);cards(ctx,0)};
   prefetch(items);
 }
 function schedRow(e,cur){
@@ -199,14 +224,10 @@ function schedRow(e,cur){
 }
 function bindSchedRow(bt){bt.onclick=()=>{const a=+bt.dataset.a,b=+bt.dataset.b;rangeMenu(a,b)}}
 function rangeMenu(a,b,back){
-  const items=rangeWords(a,b),k=items.filter(x=>known.has(x.id)).length,ctx={title:rangeLabel(a,b),items,back:back||(()=>rangeMenu(a,b))};
-  view={};header(rangeLabel(a,b),`${items.length}단어`,home);window.scrollTo(0,0);
-  $('#main').innerHTML=`<div class="today"><div class="lbl">학습 범위</div><div class="rng">${rangeLabel(a,b)}</div><div class="desc">${items.length}단어</div>
-    <div class="bar"><i style="width:${Math.round(k/items.length*100)}%"></i></div><div class="small">${k} / ${items.length} 외움</div></div>
-    <div class="grid2"><button class="btn pri" id="c">카드 학습</button><button class="btn out" id="q">받아쓰기 시험</button></div>
-    <button class="btn gray wide" id="l">단어 목록 보기</button>`;
-  $('#c').onclick=()=>cards(ctx);$('#q').onclick=()=>quiz(ctx);$('#l').onclick=()=>list(ctx);
-  prefetch(items);
+  const me=()=>rangeMenu(a,b,back);
+  view={};header(rangeLabel(a,b),`${rangeWords(a,b).length}단어`,back||home);window.scrollTo(0,0);
+  $('#main').innerHTML='<div id="panel"></div>';
+  rangePanel(a,b,'학습 범위',me);
 }
 const dayMenu=d=>rangeMenu(d,d);
 function schedule(){
@@ -222,38 +243,43 @@ function list(ctx){
   document.querySelectorAll('.s').forEach(b=>b.onclick=()=>speak(ALL[b.dataset.id-1],b));
 }
 /* ---------- 카드 ---------- */
-function cards(ctx){
-  let i=0,hide=store.get('hideMean',false),auto=store.get('autoSpeak',true);
-  const items=ctx.items;
+function cards(ctx,start){
+  let i=start||0,hide=store.get('hideMean',false),auto=store.get('autoSpeak',true);
+  const items=ctx.items, base=ctx.countItems||items;
+  if(i>=items.length)i=0;
+  function counts(){return `<div class="cnt"><span class="st-ok">외움 ${base.filter(x=>known.has(x.id)).length}</span><span class="st-rv">다시보기 ${base.filter(x=>review.has(x.id)).length}</span></div>`}
   function draw(){
     const it=items[i];
     header(ctx.title,`${i+1} / ${items.length}`,ctx.back);
     $('#main').innerHTML=`<div class="prog"><i style="width:${(i+1)/items.length*100}%"></i></div>
+     ${counts()}
      <div class="card"><span class="tag">Day ${pad(it.day)} · ${String(it.id).padStart(3,'0')}</span>
       <div class="word"><span>${esc(it.w)}</span></div>
       <button class="spk" id="spk" aria-label="발음 듣기">${ICON_SPK}</button>
       <button class="mean ${hide?'hide':''}" id="mean"><div class="k">${hide?'눌러서 뜻 보기':'뜻'}</div><div class="v">${esc(it.m)}</div></button></div>
-     <div class="grid2"><button class="btn gray" id="again">다시 볼래요</button><button class="btn green" id="gotit">외웠어요</button></div>
+     <div class="grid2"><button class="btn rv" id="again">다시 볼래요</button><button class="btn green" id="gotit">외웠어요</button></div>
      <div class="grid2" style="margin-top:8px"><button class="btn gray" id="prev" style="padding:10px 0;font-size:14px">&lsaquo; 이전</button><button class="btn gray" id="next" style="padding:10px 0;font-size:14px">다음 &rsaquo;</button></div>
      <div class="toggle"><label><input type="checkbox" id="hm" ${hide?'checked':''}> 뜻 가리기</label><label style="margin-left:14px"><input type="checkbox" id="as" ${auto?'checked':''}> 자동 발음</label></div>`;
     $('#spk').onclick=e=>speak(it,e.currentTarget);
     $('#mean').onclick=e=>{e.currentTarget.classList.remove('hide');e.currentTarget.querySelector('.k').textContent='뜻'};
-    $('#gotit').onclick=()=>{known.add(it.id);saveSets();go(1)};
-    $('#again').onclick=()=>{known.delete(it.id);saveSets();go(1)};
+    $('#gotit').onclick=()=>{known.add(it.id);review.delete(it.id);saveSets();go(1)};
+    $('#again').onclick=()=>{review.add(it.id);known.delete(it.id);saveSets();go(1)};
     $('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
     $('#hm').onchange=e=>{hide=e.target.checked;store.set('hideMean',hide);draw()};
     $('#as').onchange=e=>{auto=e.target.checked;store.set('autoSpeak',auto)};
     if(auto)speak(it,$('#spk'));
   }
-  function go(n){i+=n;if(i>=items.length){doneCards();return}if(i<0)i=0;draw()}
+  function go(n){if(n>0&&ctx.key&&getPos(ctx.key)<i+1)setPos(ctx.key,i+1);i+=n;if(i>=items.length){doneCards();return}if(i<0)i=0;draw()}
   function doneCards(){
-    const k=items.filter(x=>known.has(x.id)).length;
+    const k=base.filter(x=>known.has(x.id)).length, rv=base.filter(x=>review.has(x.id));
     header(ctx.title,'완료',ctx.back);view={};
-    $('#main').innerHTML=`<div style="text-align:center;padding:24px 0"><div class="eb">GREAT JOB</div><div class="big">${k} / ${items.length}</div><div class="small">외운 단어</div></div>
-     <button class="btn pri wide" id="q">받아쓰기 시험 보기</button><button class="btn out wide" id="r">처음부터 다시</button><button class="btn gray wide" id="u">아직 못 외운 단어만</button>`;
-    $('#q').onclick=()=>quiz(ctx);$('#r').onclick=()=>cards(ctx);
-    const left=items.filter(x=>!known.has(x.id));
-    $('#u').onclick=()=>left.length?cards({...ctx,items:left}):cards(ctx);
+    $('#main').innerHTML=`<div style="text-align:center;padding:20px 0 8px"><div class="eb">GREAT JOB</div><div class="big" style="font-size:40px">${items.length}장 완료</div></div>
+     <div class="stat2" style="margin-bottom:14px"><div class="st-ok"><div class="k">외움</div><div class="n">${k}</div></div><div class="st-rv"><div class="k">다시보기</div><div class="n">${rv.length}</div></div></div>
+     ${rv.length?`<button class="btn rv wide" id="u">다시보기 단어만 학습 (${rv.length})</button>`:''}
+     <button class="btn pri wide" id="q">받아쓰기 시험 보기</button><button class="btn out wide" id="r">처음부터 다시</button>`;
+    $('#q').onclick=()=>quiz({...ctx,items:base});
+    $('#r').onclick=()=>{if(ctx.key)setPos(ctx.key,0);cards(ctx,0)};
+    if(rv.length)$('#u').onclick=()=>cards({title:ctx.title.replace(/ 다시보기$/,'')+' 다시보기',items:rv,back:ctx.back,key:null,countItems:base});
   }
   view={key:e=>{if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key===' '){e.preventDefault();speak(items[i],$('#spk'))}}};
   window.scrollTo(0,0);draw();
@@ -287,7 +313,7 @@ function quiz(ctx){
   function tiles(w){$('#tiles').className='tiles'+(w.length>14?' xs':w.length>9?' sm':'');$('#tiles').innerHTML=[...w].map(c=>c===' '?'<b class="sp"></b>':`<b>${esc(c)}</b>`).join('')}
   function finish(ok,html){
     done=true;const it=items[i],inp=$('#inp');inp.disabled=true;inp.className='inp '+(ok?'ok':'no');
-    if(ok){right++;wrong.delete(it.id);known.add(it.id)}else{wrongList.push(it);wrong.add(it.id)}
+    if(ok){right++;wrong.delete(it.id)}else{wrongList.push(it);wrong.add(it.id)}
     saveSets();$('#fb').innerHTML=html;
     $('#chk').textContent=i+1<items.length?'다음 문제':'결과 보기';
     document.querySelector('.score').innerHTML=`<span style="color:var(--ok)">정답 ${right}</span><span style="color:var(--bad)">오답 ${wrongList.length}</span>`;
@@ -332,7 +358,7 @@ function wrongView(){
   const items=ALL.filter(x=>wrong.has(x.id));
   if(!items.length){home();return}
   const ctx={title:'틀린 단어',items,back:wrongView};
-  view={};header('틀린 단어',`${items.length}개`,home);window.scrollTo(0,0);
+  view={};header('받아쓰기 틀린 단어',`${items.length}개`,home);window.scrollTo(0,0);
   $('#main').innerHTML=`<div class="grid2" style="margin-top:0"><button class="btn pri" id="c">카드 학습</button><button class="btn out" id="q">받아쓰기 시험</button></div>
    <div class="small" style="margin:10px 0 4px">시험에서 맞히면 자동으로 목록에서 빠집니다.</div>
    <div class="list">${items.map(it=>`<div class="it"><span class="n">D${it.day}</span><span class="w">${esc(it.w)}</span><span class="m">${esc(it.m)}</span></div>`).join('')}</div>

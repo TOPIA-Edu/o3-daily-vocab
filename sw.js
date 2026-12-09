@@ -1,5 +1,5 @@
 /* 화면·단어 파일: 저장본으로 즉시 열고 뒤에서 새 버전 받기 / 음원: 한 번 받으면 저장본 사용 */
-const SHELL='o3-shell-v2', AUDIO='o3-audio-v1';
+const SHELL='o3-shell-v3', AUDIO='o3-audio-v1';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(['./','index.html','data.js'])).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==SHELL&&k!==AUDIO).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
