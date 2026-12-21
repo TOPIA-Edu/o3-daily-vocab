@@ -140,7 +140,7 @@ function speak(it,btn){
 function tts(w){try{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
 function prefetch(items){
   if(!('caches'in window))return;
-  caches.open('o3-audio-v1').then(c=>items.forEach((it,i)=>setTimeout(()=>c.match(aurl(it.id)).then(r=>{if(!r)c.add(aurl(it.id)).catch(()=>{})}),i*25))).catch(()=>{});
+  caches.open('o3-audio-v2').then(c=>items.forEach((it,i)=>setTimeout(()=>c.match(aurl(it.id)).then(r=>{if(!r)c.add(aurl(it.id)).catch(()=>{})}),i*25))).catch(()=>{});
 }
 /* ---------- 뜻 채점 ---------- */
 const normKo=s=>s.replace(/[\s~…·.\-'"’“”]/g,'');
